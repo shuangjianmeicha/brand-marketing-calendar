@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📅 品牌海外营销日历</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📅</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">JOMOO · INTERNATIONAL BUSINESS CENTER</p>
+      <h1><span aria-hidden="true">📅</span> <span data-i18n="appTitle">品牌海外营销日历</span></h1>
+    </div>
+    <nav class="top-actions" aria-label="工具栏">
+      <div class="menu-wrap">
+        <button id="exportMenuButton" class="button button-secondary" type="button" data-i18n="export">导出</button>
+        <div id="exportMenu" class="export-menu" hidden>
+          <button type="button" data-export="xlsx">Excel (.xlsx)</button>
+          <button type="button" data-export="csv">CSV</button>
+          <button type="button" data-export="pdf-ppt" data-i18n="pdfPpt">PDF · PPT 16:9</button>
+          <button type="button" data-export="png-ppt" data-i18n="pngPpt">PNG · PPT 16:9</button>
+          <button type="button" data-export="pdf-a4" data-i18n="pdfA4">PDF · A4横向</button>
+          <button type="button" data-export="png-a4" data-i18n="pngA4">PNG · A4横向</button>
+          <hr>
+          <button type="button" data-export="json" data-i18n="backupJson">导出JSON备份</button>
+          <button id="importJsonButton" type="button" data-i18n="restoreJson">导入JSON恢复</button>
+        </div>
+      </div>
+      <button id="manageTagsButton" class="button button-secondary" type="button" data-i18n="tagColors">标签颜色</button>
+      <button id="manageCountriesButton" class="button button-secondary" type="button" data-i18n="countries">国家/地区</button>
+      <button id="viewToggle" class="button button-secondary" type="button" data-i18n="annualView">全年总览</button>
+      <button id="addEventButton" class="button button-primary" type="button" data-i18n="addEvent">＋ 添加事件</button>
+      <button id="themeToggle" class="icon-button" type="button">◐</button>
+      <button id="languageToggle" class="button button-secondary" type="button">EN</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero-panel">
+      <div>
+        <span class="year">2026</span>
+        <p id="eventCount" class="muted"></p>
+        <p id="syncStatus" class="sync-status"></p>
+      </div>
+      <div id="monthJump" class="month-jump" aria-label="月份快速跳转"></div>
+    </section>
+
+    <section class="filter-panel" aria-label="筛选器">
+      <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="搜索事件名称或描述">
+      <select id="countryFilter"></select>
+      <select id="tagFilter"></select>
+      <label><span data-i18n="fromMonth">从</span><select id="fromMonth"></select></label>
+      <label><span data-i18n="toMonth">至</span><select id="toMonth"></select></label>
+      <button id="resetFilters" class="button button-secondary" type="button" data-i18n="reset">重置</button>
+    </section>
+
+    <section id="annualOverview" class="annual-overview" hidden aria-live="polite"></section>
+    <section id="calendar" class="calendar" aria-live="polite"></section>
+  </main>
+
+  <template id="eventCardTemplate">
+    <article class="event-card">
+      <span class="event-accent"></span>
+      <div class="event-card-body">
+        <div class="event-card-top">
+          <span class="event-country"></span>
+          <span class="event-date"></span>
+        </div>
+        <h3 class="event-name"></h3>
+        <div class="event-tags"></div>
+        <div class="event-actions">
+          <button class="text-button edit-event" type="button"></button>
+          <button class="text-button danger delete-event" type="button"></button>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <dialog id="eventDialog" class="modal">
+    <form id="eventForm" method="dialog">
+      <header class="modal-header">
+        <h2 id="eventDialogTitle"></h2>
+        <button class="icon-button dismiss-dialog" type="button" aria-label="Close">×</button>
+      </header>
+      <input id="eventId" type="hidden">
+      <div class="form-grid">
+        <label class="field full"><span data-i18n="eventNameZh">事件名称（中文）</span><input id="eventNameZh" required maxlength="160"></label>
+        <label class="field full"><span data-i18n="eventNameEn">Event Name（英文）</span><input id="eventNameEn" required maxlength="160"></label>
+        <label class="field"><span data-i18n="country">所属国家/地区</span><select id="eventCountry" required></select></label>
+        <fieldset class="field date-mode"><legend data-i18n="timeMode">时间设置</legend>
+          <label><input type="radio" name="dateMode" value="month" checked><span data-i18n="byMonth">按月份</span></label>
+          <label><input type="radio" name="dateMode" value="date"><span data-i18n="exactDate">具体日期</span></label>
+        </fieldset>
+        <div id="monthFields" class="sub-grid full">
+          <label class="field"><span data-i18n="startMonth">开始月份</span><select id="eventStartMonth" required></select></label>
+          <label class="field"><span data-i18n="endMonth">结束月份</span><select id="eventEndMonth"></select></label>
+        </div>
+        <div id="dateFields" class="sub-grid full" hidden>
+          <label class="field"><span data-i18n="startDate">开始日期</span><input id="eventStartDate" type="date" min="2026-01-01" max="2026-12-31"></label>
+          <label class="field"><span data-i18n="endDate">结束日期</span><input id="eventEndDate" type="date" min="2026-01-01" max="2026-12-31"></label>
+        </div>
+        <fieldset class="field full"><legend data-i18n="tags">标签</legend><div id="eventTagOptions" class="check-grid"></div></fieldset>
+        <label class="field full"><span data-i18n="descriptionZh">中文描述（可选）</span><textarea id="descriptionZh" rows="3"></textarea></label>
+        <label class="field full"><span data-i18n="descriptionEn">英文描述（可选）</span><textarea id="descriptionEn" rows="3"></textarea></label>
+      </div>
+      <footer class="modal-footer">
+        <button class="button button-secondary dismiss-dialog" type="button" data-i18n="cancel">取消</button>
+        <button id="saveEvent" class="button button-primary" value="default" type="submit" data-i18n="save">保存</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="countryDialog" class="modal modal-narrow">
+    <form method="dialog">
+      <header class="modal-header"><h2 data-i18n="manageCountries">管理国家/地区</h2><button class="icon-button dismiss-dialog" type="button">×</button></header>
+      <p class="muted" data-i18n="countryHelp">修改名称后，所有关联事件会自动同步。</p>
+      <div id="countryList" class="country-editor"></div>
+      <button id="addCountryRow" class="button button-secondary full-button" type="button" data-i18n="addCountry">＋ 添加国家/地区</button>
+      <footer class="modal-footer"><button class="button button-primary" value="default" data-i18n="done">完成</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="tagDialog" class="modal modal-narrow">
+    <form method="dialog">
+      <header class="modal-header"><h2 data-i18n="manageTags">管理标签颜色</h2><button class="icon-button dismiss-dialog" type="button">×</button></header>
+      <p class="muted" data-i18n="tagHelp">颜色修改会即时应用到所有相关事件。</p>
+      <div id="tagEditor" class="tag-editor"></div>
+      <footer class="modal-footer"><button class="button button-primary" value="default" data-i18n="done">完成</button></footer>
+    </form>
+  </dialog>
+
+  <input id="jsonFileInput" type="file" accept="application/json,.json" hidden>
+  <div id="exportOverlay" class="export-overlay" hidden><div class="spinner"></div><p data-i18n="exporting">正在生成文件…</p></div>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="vendor/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+
+  <script src="app.js"></script>
+</body>
+</html>
